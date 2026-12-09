@@ -114,6 +114,8 @@ let currentSettings: AppSettings = {
 
 let activeMode: BarMode = "music";
 let isMediaPlaying = false;
+let isAudioActive = false;
+let audioIdleTimer: number | undefined;
 let shelfTab: "temp" | "perm" = "temp";
 let temporaryShelf: ShelfItem[] = [];
 let permanentShelf: ShelfItem[] = [];
@@ -173,7 +175,10 @@ function isMotionEnabled(): boolean {
 
 function syncCompactState(): void {
   const shouldCompact =
-    (currentSettings.autoCompactIdle ?? true) && activeMode === "music" && !isMediaPlaying;
+    (currentSettings.autoCompactIdle ?? true) &&
+    activeMode === "music" &&
+    !isMediaPlaying &&
+    !isAudioActive;
   shellEl.classList.toggle("is-compact", shouldCompact);
 }
 
@@ -826,7 +831,25 @@ async function init(): Promise<void> {
 
   // Backend event subscriptions
   await listen<number[]>("spectrum-frame", (ev) => {
-    drawSpectrumBars(ev.payload);
+    const vals = Array.isArray(ev.payload) ? ev.payload : [];
+    const hasEnergy = vals.some((v) => v > 6);
+    if (hasEnergy) {
+      if (audioIdleTimer !== undefined) {
+        window.clearTimeout(audioIdleTimer);
+        audioIdleTimer = undefined;
+      }
+      if (!isAudioActive) {
+        isAudioActive = true;
+        syncCompactState();
+      }
+    } else if (isAudioActive && audioIdleTimer === undefined) {
+      audioIdleTimer = window.setTimeout(() => {
+        audioIdleTimer = undefined;
+        isAudioActive = false;
+        syncCompactState();
+      }, 1500);
+    }
+    drawSpectrumBars(vals);
   });
 
   await listen<MediaUiPayload>("media-state", (ev) => {

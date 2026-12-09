@@ -37,6 +37,7 @@ pub struct AppState {
     pub clipboard_store: Mutex<ClipboardStore>,
     pub music_mode_selected: AtomicBool,
     pub media_playing: Arc<AtomicBool>,
+    pub audio_active: Arc<AtomicBool>,
     pub capsule_visible: AtomicBool,
     pub spectrum_gate: Arc<AtomicBool>,
     pub capsule_hwnd: AtomicIsize,
@@ -713,6 +714,7 @@ pub fn run() {
     let is_music = initial_settings.active_mode == "music";
     let spectrum_gate = Arc::new(AtomicBool::new(false));
     let media_playing = Arc::new(AtomicBool::new(false));
+    let audio_active = Arc::new(AtomicBool::new(false));
     let reposition_notify = Arc::new(Notify::new());
 
     let initial_width = initial_settings.preferred_width_dip;
@@ -723,6 +725,7 @@ pub fn run() {
         clipboard_store: Mutex::new(ClipboardStore::new()),
         music_mode_selected: AtomicBool::new(is_music),
         media_playing: media_playing.clone(),
+        audio_active: audio_active.clone(),
         capsule_visible: AtomicBool::new(false),
         spectrum_gate: spectrum_gate.clone(),
         capsule_hwnd: AtomicIsize::new(0),
@@ -886,7 +889,8 @@ pub fn run() {
                         let cap_hwnd = tb_state.capsule_hwnd.load(Ordering::Relaxed);
                         let is_compact = auto_compact
                             && tb_state.music_mode_selected.load(Ordering::Relaxed)
-                            && !tb_state.media_playing.load(Ordering::Relaxed);
+                            && !tb_state.media_playing.load(Ordering::Relaxed)
+                            && !tb_state.audio_active.load(Ordering::Relaxed);
 
                         match scanner.evaluate_slot(
                             auto_fill,
@@ -1029,7 +1033,12 @@ pub fn run() {
                 .ok();
 
             // Audio Spectrum & GSMTC/LRCLIB workers (both respect spectrum_gate -> 0% CPU when hidden or in other modes)
-            audio_spectrum::spawn_spectrum_worker(handle.clone(), spectrum_gate.clone());
+            audio_spectrum::spawn_spectrum_worker(
+                handle.clone(),
+                spectrum_gate.clone(),
+                audio_active,
+                reposition_notify.clone(),
+            );
             media_lyrics::spawn_media_lyrics_worker(
                 handle,
                 spectrum_gate,
