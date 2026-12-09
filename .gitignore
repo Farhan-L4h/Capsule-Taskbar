@@ -1,0 +1,19 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+target/
+release/
+
+# Logs & Temporary Files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Legacy / Local Caches
+.dotnet-home/
+.nuget-packages/
+TaskbarSpace/
+*.exe
+*.dll
+*.pdb

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="id" data-theme="m3-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Capsule Taskbar</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="bar-body">
+    <main class="capsule-shell" id="waybar-shell" aria-label="Capsule Taskbar">
+      <!-- M3 Navigation Pill Rail -->
+      <div
+        class="m3-nav-rail"
+        id="mode-tablist"
+        role="tablist"
+        focusgroup="tablist nomemory"
+        aria-label="Pilih mode bar"
+      >
+        <button
+          type="button"
+          role="tab"
+          id="tab-music"
+          data-mode="music"
+          aria-selected="true"
+          focusgroupstart
+          aria-label="Mode Musik dan Lirik"
+          title="Musik, Spektrum & Lirik (Scroll untuk ganti mode)"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <path d="M3.5 13V8M7.2 14V4M10.8 12.2V6.2M14.5 13.5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-shelf"
+          data-mode="shelf"
+          aria-selected="false"
+          aria-label="Mode Rak File"
+          title="Rak File Sementara & Permanen"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <path d="M2.5 5.2A1.7 1.7 0 0 1 4.2 3.5h2.9l1.5 1.7h5.2a1.7 1.7 0 0 1 1.7 1.7v6a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7v-7.7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+          <span class="m3-badge" id="shelf-count-badge" hidden>0</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-utility"
+          data-mode="utility"
+          aria-selected="false"
+          aria-label="Mode Clipboard dan Screenshot"
+          title="Clipboard & Screenshot"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <rect x="4" y="3.5" width="10" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M6.8 3h4.4M6.8 7.6h4.4M6.8 10.8h2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Active Mode Stage (Single Grid Cell for hidden="until-found") -->
+      <div class="mode-stage">
+        <!-- MODE 1: MUSIC + SPECTRUM + LYRICS -->
+        <div role="tabpanel" id="panel-music" aria-labelledby="tab-music">
+          <div class="panel-inner music-strip">
+            <div class="m3-spectrum-wrap">
+              <canvas
+                id="spectrum-canvas"
+                class="spectrum-canvas"
+                width="64"
+                height="20"
+                role="img"
+                aria-label="Visualisasi spektrum audio realtime"
+              ></canvas>
+            </div>
+            <div class="lyric-viewport" id="lyric-viewport" title="Belum ada sesi media aktif">
+              <span class="lyric-line is-muted" id="lyric-text">Tidak ada musik</span>
+            </div>
+            <div class="transport-group" role="group" aria-label="Kontrol pemutar musik">
+              <button type="button" class="m3-icon-btn" id="btn-prev" aria-label="Lagu sebelumnya" title="Lagu sebelumnya">
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                  <path d="M3.5 3.5v9M12.5 3.8 6 8l6.5 4.2V3.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <button type="button" class="m3-icon-btn m3-tonal-play" id="btn-play" aria-label="Putar atau jeda" title="Putar / Jeda">
+                <svg id="icon-play-svg" aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                  <path d="M4.8 3.2 12.6 8l-7.8 4.8V3.2Z" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="button" class="m3-icon-btn" id="btn-next" aria-label="Lagu berikutnya" title="Lagu berikutnya">
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                  <path d="M12.5 3.5v9M3.5 3.8 10 8l-6.5 4.2V3.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE 2: FILE SHELF (SEMENTARA & PERMANEN) -->
+        <div role="tabpanel" id="panel-shelf" aria-labelledby="tab-shelf" hidden="until-found">
+          <div class="panel-inner shelf-strip">
+            <div class="m3-segmented" role="group" aria-label="Tipe penyimpanan rak">
+              <button type="button" class="m3-seg-btn" id="btn-shelf-temp" aria-pressed="true" title="File transit sementara">
+                <span>Sem</span>
+                <span class="tab-num" id="count-temp">0</span>
+              </button>
+              <button type="button" class="m3-seg-btn" id="btn-shelf-perm" aria-pressed="false" title="File permanen lintas restart">
+                <span>Perm</span>
+                <span class="tab-num" id="count-perm">0</span>
+              </button>
+            </div>
+            <button
+              type="button"
+              class="m3-icon-btn"
+              id="btn-shelf-add"
+              aria-label="Tambah file ke rak"
+              title="Pilih file dari komputer"
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13">
+                <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
+            <div class="chip-scroller" id="shelf-scroller" tabindex="0" aria-label="Daftar file di rak">
+              <span class="empty-hint">Tarik file ke sini</span>
+            </div>
+            <button
+              type="button"
+              class="m3-icon-btn subtle-danger"
+              id="btn-clear-temp"
+              aria-label="Bersihkan rak sementara"
+              title="Bersihkan semua item sementara"
+              hidden
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13">
+                <path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- MODE 3: UTILITY (CLIPBOARD & SCREENSHOT) -->
+        <div role="tabpanel" id="panel-utility" aria-labelledby="tab-utility" hidden="until-found">
+          <div class="panel-inner utility-strip">
+            <div class="capture-actions" role="group" aria-label="Tangkapan layar">
+              <button type="button" class="m3-tonal-btn" id="btn-snip" aria-label="Snip area layar" title="Seleksi area screenshot">
+                <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
+                  <path d="M4 2v9a1 1 0 0 0 1 1h9M2 4h9a1 1 0 0 1 1 1v9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+                <span>Snip</span>
+              </button>
+              <button type="button" class="m3-tonal-btn" id="btn-fullshot" aria-label="Screenshot layar penuh" title="Tangkap layar penuh">
+                <span>Full</span>
+              </button>
+            </div>
+            <div class="chip-scroller" id="clipboard-scroller" tabindex="0" aria-label="Riwayat clipboard dan screenshot">
+              <span class="empty-hint">Salin teks atau klik Snip</span>
+            </div>
+            <button
+              type="button"
+              class="m3-icon-btn subtle-danger"
+              id="btn-clear-clip"
+              aria-label="Bersihkan riwayat clipboard"
+              title="Bersihkan semua riwayat clipboard"
+              hidden
+            >
+              <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13">
+                <path d="M3.5 4.5h9M6 4.5V3h4v1.5M5 4.5l.6 8.5h4.8l.6-8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trailing Settings Icon Button -->
+      <button
+        type="button"
+        class="m3-icon-btn gear-btn"
+        id="btn-settings"
+        aria-label="Buka pengaturan Capsule Taskbar"
+        title="Pengaturan (Klik kanan bar juga bisa)"
+      >
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="13" height="13">
+          <circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
+          <path d="M8 2v1.6M8 12.4V14M2 8h1.6M12.4 8H14M3.8 3.8l1.1 1.1M11.1 11.1l1.1 1.1M12.2 3.8l-1.1 1.1M4.9 11.1l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <!-- Drag-Over Visual Cue -->
+      <div class="drop-banner" id="drop-banner" hidden aria-hidden="true">
+        Lepas file untuk simpan ke Rak
+      </div>
+    </main>
+
+    <div class="inline-toast" id="inline-toast" hidden aria-hidden="true"></div>
+    <p role="status" aria-live="polite" class="visually-hidden" id="sr-status"></p>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

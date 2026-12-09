@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Default capability for Capsule Taskbar windows","local":true,"windows":["capsule","settings","snip"],"permissions":["core:default","core:event:default","core:window:default","core:window:allow-close","core:window:allow-set-focus","core:webview:default"]}}

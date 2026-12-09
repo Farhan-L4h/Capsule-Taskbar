@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="id" data-theme="m3-dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Pengaturan | Capsule Taskbar</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="settings-body">
+    <div class="settings-wrap">
+      <header class="settings-header">
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 18 18" width="18" height="18">
+              <path d="M3.5 13V8M7.2 14V4M10.8 12.2V6.2M14.5 13.5V9" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div>
+            <h1>Capsule Taskbar</h1>
+            <p class="settings-subtitle">Atur ukuran responsif, tampilan M3, dan konten kapsul</p>
+          </div>
+        </div>
+        <span class="settings-status" id="save-status" role="status" aria-live="polite">Tersimpan lokal</span>
+      </header>
+
+      <main>
+        <!-- 1. Taskbar Auto-Fill & Manual Capsule Sizing -->
+        <section class="settings-group" aria-labelledby="sec-sizing">
+          <h2 id="sec-sizing">Ukuran &amp; Posisi Kapsul</h2>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-auto-width">Isi Ruang Kosong Taskbar Otomatis</label>
+              <span class="field-hint">Otomatis mengisi penuh ruang kosong antara ikon aplikasi dan system tray (tidak loncat-loncat saat lirik berubah)</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-auto-width" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row" id="row-pref-width">
+            <div class="field-info">
+              <label for="inp-pref-width">Lebar Manual Kapsul</label>
+              <span class="field-hint">Atur lebar tetap kapsul sesuai keinginan (otomatis dibatasi ruang kosong taskbar)</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-pref-width" type="range" class="m3-slider" min="220" max="1200" step="10" />
+              <span class="range-value" id="val-pref-width">440 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-auto-compact">Auto-Compact Saat Tidak Ada Musik</label>
+              <span class="field-hint">Otomatis mengecil rapi saat tidak ada lagu diputar, lalu melebar halus saat musik mulai atau pindah mode</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-auto-compact" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row" id="row-compact-width">
+            <div class="field-info">
+              <label for="inp-compact-width">Lebar Mode Compact</label>
+              <span class="field-hint">Ukuran kapsul saat idle / tidak ada lagu diputar (150 - 320 px)</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-compact-width" type="range" class="m3-slider" min="150" max="320" step="4" />
+              <span class="range-value" id="val-compact-width">196 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-height">Tinggi Kapsul</label>
+              <span class="field-hint">Otomatis dibatasi agar tetap pas di dalam tinggi taskbar</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-height" type="range" class="m3-slider" min="26" max="44" step="1" />
+              <span class="range-value" id="val-height">36 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-radius">Kelengkungan Sudut (Radius)</label>
+              <span class="field-hint">4 px kotak rapi hingga 24 px kapsul penuh (Stadium Pill)</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-radius" type="range" class="m3-slider" min="4" max="24" step="1" />
+              <span class="range-value" id="val-radius">Pill</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Content, Typography & Music Spectrum -->
+        <section class="settings-group" aria-labelledby="sec-content">
+          <h2 id="sec-content">Konten, Lirik &amp; Spektrum Audio</h2>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-font-size">Ukuran Font Konten</label>
+              <span class="field-hint">Mengatur ukuran teks lirik, chip file, dan riwayat clipboard</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-font-size" type="range" class="m3-slider" min="10" max="15" step="1" />
+              <span class="range-value" id="val-font-size">12 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-spec-width">Lebar Spektrum Audio</label>
+              <span class="field-hint">Lebar area visualizer equalizer realtime di Mode Musik</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-spec-width" type="range" class="m3-slider" min="36" max="128" step="4" />
+              <span class="range-value" id="val-spec-width">64 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-spec-bars">Jumlah Batang Spektrum</label>
+              <span class="field-hint">Kepadatan batang waveform (8 hingga 24 batang)</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-spec-bars" type="range" class="m3-slider" min="8" max="24" step="2" />
+              <span class="range-value" id="val-spec-bars">16 bar</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-show-spec">Tampilkan Spektrum Audio</label>
+              <span class="field-hint">Matikan bila ingin ruang ekstra khusus teks lirik</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-show-spec" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-show-media">Tampilkan Tombol Kontrol Media</label>
+              <span class="field-hint">Tombol Sebelumnya, Putar/Jeda, dan Berikutnya di kapsul</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-show-media" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-anim-lyrics">Animasi Lirik Aktif</label>
+              <span class="field-hint">Aktifkan transisi antar baris lirik dan gulir otomatis untuk baris panjang</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-anim-lyrics" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row" id="row-lyric-anim-style">
+            <div class="field-info">
+              <label for="inp-lyric-anim-style">Gaya Animasi Lirik</label>
+              <span class="field-hint">Pilih karakter transisi lirik saat baris berganti</span>
+            </div>
+            <div class="field-control">
+              <select id="inp-lyric-anim-style" class="settings-select">
+                <option value="expressive">Expressive (Spring Lift)</option>
+                <option value="smooth">Smooth Swipe (Vertikal)</option>
+                <option value="bounce">Bounce Spring (Membal)</option>
+                <option value="fade">Soft Fade (Tenang)</option>
+                <option value="glide">Horizontal Glide (Geser)</option>
+                <option value="none">Nonaktif (Instan)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Custom Appearance, Blur & M3 Theme -->
+        <section class="settings-group" aria-labelledby="sec-appearance">
+          <h2 id="sec-appearance">Tampilan Kustom, Blur &amp; Warna</h2>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-theme">Tema Kapsul</label>
+              <span class="field-hint">Sesuaikan dengan tema taskbar Windows 10</span>
+            </div>
+            <div class="field-control">
+              <select id="inp-theme" class="settings-select">
+                <option value="m3-dark">Material Dark</option>
+                <option value="m3-light">Material Light</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-accent">Warna Aksen</label>
+              <span class="field-hint">Warna spektrum, indikator tab aktif, dan sakelar M3</span>
+            </div>
+            <div class="field-control swatch-row">
+              <button type="button" class="color-swatch" data-color="#8ec5ff" style="background:#8ec5ff" aria-label="Aksen Biru Ocean" aria-pressed="false"></button>
+              <button type="button" class="color-swatch" data-color="#6ee7b7" style="background:#6ee7b7" aria-label="Aksen Hijau Mint" aria-pressed="false"></button>
+              <button type="button" class="color-swatch" data-color="#c4b5fd" style="background:#c4b5fd" aria-label="Aksen Lavender" aria-pressed="false"></button>
+              <button type="button" class="color-swatch" data-color="#fcd34d" style="background:#fcd34d" aria-label="Aksen Amber" aria-pressed="false"></button>
+              <button type="button" class="color-swatch" data-color="#fda4af" style="background:#fda4af" aria-label="Aksen Coral" aria-pressed="false"></button>
+              <input id="inp-accent" type="color" class="color-picker-input" value="#8ec5ff" aria-label="Pilih warna aksen kustom" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-anim-style">Gaya Animasi &amp; Transisi</label>
+              <span class="field-hint">Atur kurva gerak untuk compact/expand, pindah mode, lirik swipe, dan tombol</span>
+            </div>
+            <div class="field-control">
+              <select id="inp-anim-style" class="settings-select">
+                <option value="smooth-bounce">Bounce Smooth (Spring)</option>
+                <option value="fluid">Halus (Fluid M3)</option>
+                <option value="snappy">Cepat (Snappy)</option>
+                <option value="minimal">Minimal (Tanpa Animasi)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-blur-style">Efek Blur / Kaca (Windows 10)</label>
+              <span class="field-hint">Aktifkan Glass Blur atau Frosted Acrylic di belakang kapsul (otomatis mengikuti sudut kapsul)</span>
+            </div>
+            <div class="field-control">
+              <select id="inp-blur-style" class="settings-select">
+                <option value="none">Solid (Tanpa Blur)</option>
+                <option value="blur">Glass Blur</option>
+                <option value="acrylic">Frosted Acrylic</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-row" id="row-blur-px">
+            <div class="field-info">
+              <label for="inp-blur-px">Intensitas Blur / Frost</label>
+              <span class="field-hint">Atur kekuatan blur kaca dan tint frost (0 - 24 px)</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-blur-px" type="range" class="m3-slider" min="0" max="24" step="1" />
+              <span class="range-value" id="val-blur-px">12 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-bg-color">Warna Background Kapsul</label>
+              <span class="field-hint">Kustom warna latar kapsul atau klik Auto untuk mengikuti tema</span>
+            </div>
+            <div class="field-control swatch-row">
+              <button type="button" class="color-swatch bg-swatch" data-bg="#101318" style="background:#101318" aria-label="Latar Obsidian"></button>
+              <button type="button" class="color-swatch bg-swatch" data-bg="#0f172a" style="background:#0f172a" aria-label="Latar Midnight Slate"></button>
+              <button type="button" class="color-swatch bg-swatch" data-bg="#1b1526" style="background:#1b1526" aria-label="Latar Deep Plum"></button>
+              <button type="button" class="color-swatch bg-swatch" data-bg="#f4f6fa" style="background:#f4f6fa" aria-label="Latar Frost Light"></button>
+              <input id="inp-bg-color" type="color" class="color-picker-input" value="#101318" aria-label="Pilih warna latar kustom" />
+              <button type="button" class="m3-mini-reset" id="btn-bg-auto" title="Kembalikan latar ke warna tema">Auto</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-text-color">Warna Teks &amp; Lirik</label>
+              <span class="field-hint">Kustom warna teks utama dan lirik, atau klik Auto untuk mengikuti tema</span>
+            </div>
+            <div class="field-control swatch-row">
+              <input id="inp-text-color" type="color" class="color-picker-input" value="#e4e7ee" aria-label="Pilih warna teks kustom" />
+              <button type="button" class="m3-mini-reset" id="btn-text-auto" title="Kembalikan warna teks ke tema">Auto</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-border-color">Warna Garis Tepi (Border)</label>
+              <span class="field-hint">Kustom warna bingkai kapsul, atau klik Auto untuk mengikuti tema</span>
+            </div>
+            <div class="field-control swatch-row">
+              <input id="inp-border-color" type="color" class="color-picker-input" value="#363d4b" aria-label="Pilih warna border kustom" />
+              <button type="button" class="m3-mini-reset" id="btn-border-auto" title="Kembalikan warna border ke tema">Auto</button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-opacity">Opasitas Kapsul</label>
+              <span class="field-hint">Atur tingkat transparansi kapsul di atas taskbar</span>
+            </div>
+            <div class="field-control range-control">
+              <input id="inp-opacity" type="range" class="m3-slider" min="65" max="100" step="1" />
+              <span class="range-value" id="val-opacity">98%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Utilities, System & Reset -->
+        <section class="settings-group" aria-labelledby="sec-system">
+          <h2 id="sec-system">Utilitas &amp; Sistem</h2>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-fullscreen">Sembunyikan saat Layar Penuh</label>
+              <span class="field-hint">Hentikan spektrum dan sembunyikan bar saat game atau video fullscreen</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-fullscreen" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-clip-max">Batas Riwayat Clipboard</label>
+              <span class="field-hint" id="clip-hint">Jumlah maksimum teks dan screenshot tersimpan (5 - 80)</span>
+            </div>
+            <div class="field-control">
+              <input
+                id="inp-clip-max"
+                type="number"
+                class="settings-number"
+                min="5"
+                max="80"
+                step="5"
+                aria-describedby="clip-hint"
+              />
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-autostart">Jalankan Otomatis saat Login</label>
+              <span class="field-hint">Mendaftarkan entri startup di HKCU Run pengguna saat ini</span>
+            </div>
+            <div class="field-control">
+              <input id="inp-autostart" type="checkbox" class="m3-switch" role="switch" />
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-group" aria-labelledby="sec-privacy">
+          <h2 id="sec-privacy">Privasi &amp; Efisiensi Memori</h2>
+          <p class="privacy-note">
+            Pengaturan, rak file permanen, dan tangkapan layar disimpan lokal di
+            <code>%LOCALAPPDATA%\CapsuleTaskbar</code>. Pencarian lirik hanya mengirim judul, artis, album, dan durasi lagu ke <code>lrclib.net</code>. Menutup jendela ini langsung membebaskan proses renderer pengaturan dari RAM.
+          </p>
+        </section>
+
+        <div class="settings-footer-actions">
+          <button type="button" class="m3-reset-btn" id="btn-reset">Reset ke Default</button>
+        </div>
+      </main>
+    </div>
+
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>
