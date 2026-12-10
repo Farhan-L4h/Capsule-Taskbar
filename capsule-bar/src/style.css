@@ -148,7 +148,7 @@ button:disabled,
 .capsule-shell {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
   align-items: center;
   width: 100%;
   height: 100%;
@@ -157,8 +157,16 @@ button:disabled,
   color: var(--capsule-text, var(--md-sys-color-on-surface));
   border-radius: var(--capsule-radius);
   opacity: var(--capsule-opacity);
-  padding: 0 5px;
-  gap: 6px;
+  padding: 0 6px;
+  gap: 5px;
+}
+
+.rail-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--md-sys-color-outline-variant);
+  opacity: 0.65;
+  border-radius: 1px;
 }
 
 :root[data-blur="blur"] .capsule-shell,
@@ -804,6 +812,25 @@ button:disabled,
   text-overflow: ellipsis;
 }
 
+.empty-hint-btn {
+  padding: 2px 8px;
+  border: 1px dashed var(--md-sys-color-outline-variant);
+  border-radius: 9999px;
+  background: transparent;
+  font-family: inherit;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+}
+
+@media (hover: hover) {
+  .empty-hint-btn:hover {
+    border-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-primary);
+    background: var(--md-state-hover);
+  }
+}
+
 .item-chip {
   flex: none;
   display: inline-flex;
@@ -986,6 +1013,35 @@ button:disabled,
   font-weight: 500;
   color: var(--md-sys-color-primary);
   white-space: nowrap;
+}
+
+.settings-quick-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.quick-nav-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 9999px;
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+@media (hover: hover) {
+  .quick-nav-pill:hover {
+    background: var(--md-sys-color-secondary-container);
+    color: var(--md-sys-color-on-secondary-container);
+    border-color: transparent;
+  }
 }
 
 .settings-group {

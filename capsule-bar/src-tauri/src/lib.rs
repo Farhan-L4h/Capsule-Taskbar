@@ -9,10 +9,14 @@ mod window_ext;
 
 use clipboard::{ClipboardEntry, ClipboardStore};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
+use shelf::{register_capsule_ole_drop_targets, InboundDropSignal};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
-use storage::{load_settings, sanitize_settings, save_settings_atomic, AppPaths, AppSettings, ShelfItem};
+use std::time::{Duration, Instant};
+use storage::{
+    load_settings, now_unix_ms, sanitize_settings, save_settings_atomic, AppPaths, AppSettings,
+    ShelfItem,
+};
 use taskbar::{interpolate_slot, SlotDecision, TaskbarScanner, TaskbarSlot};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
@@ -36,6 +40,9 @@ pub struct AppState {
     pub temporary_shelf: Mutex<Vec<ShelfItem>>,
     pub clipboard_store: Mutex<ClipboardStore>,
     pub music_mode_selected: AtomicBool,
+    pub shelf_perm_selected: AtomicBool,
+    pub file_drag_hovering: AtomicBool,
+    pub last_drop_ms: AtomicU64,
     pub media_playing: Arc<AtomicBool>,
     pub audio_active: Arc<AtomicBool>,
     pub capsule_visible: AtomicBool,
@@ -90,6 +97,7 @@ struct SettingsPatch {
     font_size_px: u32,
     spectrum_width_px: u32,
     spectrum_bars: u32,
+    spectrum_style: String,
     show_spectrum: bool,
     show_media_controls: bool,
     animate_lyrics: bool,
@@ -190,17 +198,25 @@ async fn shelf_pick_files(
 }
 
 #[tauri::command]
-fn shelf_add_paths(
-    paths: Vec<String>,
+fn set_shelf_tab(permanent: bool, state: State<'_, Arc<AppState>>) {
+    state.shelf_perm_selected.store(permanent, Ordering::Relaxed);
+}
+
+fn add_paths_to_shelf_internal(
+    paths: &[String],
     permanent: bool,
-    app: AppHandle,
-    state: State<'_, Arc<AppState>>,
-) -> Result<ShelfStatePayload, String> {
+    app: &AppHandle,
+    state: &Arc<AppState>,
+) -> ShelfStatePayload {
     if permanent {
         if let Ok(mut s) = state.settings.lock() {
-            for p in &paths {
+            for p in paths {
                 if let Some(item) = shelf::build_shelf_item(p, true) {
-                    if !s.permanent_shelf.iter().any(|x| x.path.eq_ignore_ascii_case(&item.path)) {
+                    if !s
+                        .permanent_shelf
+                        .iter()
+                        .any(|x| x.path.eq_ignore_ascii_case(&item.path))
+                    {
                         s.permanent_shelf.insert(0, item);
                     }
                 }
@@ -208,18 +224,74 @@ fn shelf_add_paths(
             let _ = save_settings_atomic(&state.paths, &s);
         }
     } else if let Ok(mut temp) = state.temporary_shelf.lock() {
-        for p in &paths {
+        for p in paths {
             if let Some(item) = shelf::build_shelf_item(p, false) {
-                if !temp.iter().any(|x| x.path.eq_ignore_ascii_case(&item.path)) {
+                if !temp
+                    .iter()
+                    .any(|x| x.path.eq_ignore_ascii_case(&item.path))
+                {
                     temp.insert(0, item);
                 }
             }
         }
     }
 
-    let payload = current_shelf_payload(&state);
+    let payload = current_shelf_payload(state);
     let _ = app.emit_to("capsule", "shelf-updated", &payload);
-    Ok(payload)
+    payload
+}
+
+fn dispatch_inbound_drop_signal(
+    sig: InboundDropSignal,
+    app: &AppHandle,
+    state: &Arc<AppState>,
+) {
+    match sig {
+        InboundDropSignal::HoverEnter => {
+            state.file_drag_hovering.store(true, Ordering::Relaxed);
+            if let Ok(mut s) = state.settings.lock() {
+                if s.active_mode != "shelf" {
+                    s.active_mode = "shelf".to_string();
+                    let _ = save_settings_atomic(&state.paths, &s);
+                }
+            }
+            state.music_mode_selected.store(false, Ordering::Relaxed);
+            state.sync_spectrum_gate();
+            state.reposition_notify.notify_one();
+            let _ = app.emit_to("capsule", "mode-changed", "shelf");
+            let _ = app.emit_to("capsule", "file-drag-hover", true);
+        }
+        InboundDropSignal::HoverLeave => {
+            state.file_drag_hovering.store(false, Ordering::Relaxed);
+            state.reposition_notify.notify_one();
+            let _ = app.emit_to("capsule", "file-drag-hover", false);
+        }
+        InboundDropSignal::Dropped(paths) => {
+            state.file_drag_hovering.store(false, Ordering::Relaxed);
+            let _ = app.emit_to("capsule", "file-drag-hover", false);
+            if paths.is_empty() {
+                return;
+            }
+            let now = now_unix_ms();
+            let prev = state.last_drop_ms.swap(now, Ordering::Relaxed);
+            if now.saturating_sub(prev) < 220 {
+                return;
+            }
+            let perm = state.shelf_perm_selected.load(Ordering::Relaxed);
+            let _ = add_paths_to_shelf_internal(&paths, perm, app, state);
+            let _ = app.emit_to("capsule", "file-drag-dropped", paths.len());
+        }
+    }
+}
+
+#[tauri::command]
+fn shelf_add_paths(
+    paths: Vec<String>,
+    permanent: bool,
+    app: AppHandle,
+    state: State<'_, Arc<AppState>>,
+) -> Result<ShelfStatePayload, String> {
+    Ok(add_paths_to_shelf_internal(&paths, permanent, &app, &state))
 }
 
 #[tauri::command]
@@ -553,6 +625,7 @@ fn update_settings(
         s.font_size_px = patch.font_size_px;
         s.spectrum_width_px = patch.spectrum_width_px;
         s.spectrum_bars = patch.spectrum_bars;
+        s.spectrum_style = patch.spectrum_style;
         s.show_spectrum = patch.show_spectrum;
         s.show_media_controls = patch.show_media_controls;
         s.animate_lyrics = patch.animate_lyrics;
@@ -724,6 +797,9 @@ pub fn run() {
         temporary_shelf: Mutex::new(Vec::new()),
         clipboard_store: Mutex::new(ClipboardStore::new()),
         music_mode_selected: AtomicBool::new(is_music),
+        shelf_perm_selected: AtomicBool::new(false),
+        file_drag_hovering: AtomicBool::new(false),
+        last_drop_ms: AtomicU64::new(0),
         media_playing: media_playing.clone(),
         audio_active: audio_active.clone(),
         capsule_visible: AtomicBool::new(false),
@@ -743,6 +819,7 @@ pub fn run() {
             set_dynamic_width_dip,
             media_control,
             shelf_pick_files,
+            set_shelf_tab,
             shelf_add_paths,
             shelf_toggle_pin,
             shelf_remove_item,
@@ -773,6 +850,49 @@ pub fn run() {
 
             let (sig_tx, mut sig_rx) = mpsc::unbounded_channel::<NativeWindowSignal>();
             install_capsule_window_hooks(hwnd, sig_tx);
+
+            // Register native OLE IDropTarget on main STA thread (fixes Tauri visible:false drop target gap)
+            let drop_app_init = handle.clone();
+            let drop_state_init = setup_state.clone();
+            register_capsule_ole_drop_targets(hwnd, move |sig| {
+                dispatch_inbound_drop_signal(sig, &drop_app_init, &drop_state_init);
+            });
+
+            // Also listen to Tauri WindowEvent::DragDrop as secondary channel (deduped via last_drop_ms)
+            let win_ev_app = handle.clone();
+            let win_ev_state = setup_state.clone();
+            capsule_win.on_window_event(move |event| {
+                if let WindowEvent::DragDrop(dd) = event {
+                    match dd {
+                        tauri::DragDropEvent::Enter { .. } => {
+                            dispatch_inbound_drop_signal(
+                                InboundDropSignal::HoverEnter,
+                                &win_ev_app,
+                                &win_ev_state,
+                            );
+                        }
+                        tauri::DragDropEvent::Leave => {
+                            dispatch_inbound_drop_signal(
+                                InboundDropSignal::HoverLeave,
+                                &win_ev_app,
+                                &win_ev_state,
+                            );
+                        }
+                        tauri::DragDropEvent::Drop { paths, .. } => {
+                            let list: Vec<String> = paths
+                                .iter()
+                                .map(|p| p.to_string_lossy().to_string())
+                                .collect();
+                            dispatch_inbound_drop_signal(
+                                InboundDropSignal::Dropped(list),
+                                &win_ev_app,
+                                &win_ev_state,
+                            );
+                        }
+                        _ => {}
+                    }
+                }
+            });
 
             // Seed initial clipboard item if any exists
             if let Some(seed) =
@@ -832,12 +952,36 @@ pub fn run() {
                                 push_clipboard_and_emit(&sig_app, &sig_state, entry);
                             }
                         }
+                        NativeWindowSignal::FilesDropped(paths) => {
+                            dispatch_inbound_drop_signal(
+                                InboundDropSignal::Dropped(paths),
+                                &sig_app,
+                                &sig_state,
+                            );
+                        }
                     }
                 }
             });
 
+            // Lightweight Z-order guardian (0% COM/UIA overhead, <5µs pointer walk every 350ms while visible)
+            // Keeps capsule above Shell_TrayWnd even across Windows 10 Start Menu open/close animations.
+            let z_state = setup_state.clone();
+            std::thread::Builder::new()
+                .name("capsule-z-guardian".to_string())
+                .spawn(move || loop {
+                    std::thread::sleep(Duration::from_millis(350));
+                    if z_state.capsule_visible.load(Ordering::Relaxed) {
+                        let hwnd_raw = z_state.capsule_hwnd.load(Ordering::Relaxed);
+                        if hwnd_raw != 0 {
+                            ensure_capsule_topmost(hwnd_raw);
+                        }
+                    }
+                })
+                .ok();
+
             // Dedicated Taskbar Slot Locator worker (STA COM for IUIAutomation)
             let tb_state = setup_state.clone();
+            let tb_app = handle.clone();
             std::thread::Builder::new()
                 .name("taskbar-locator".to_string())
                 .spawn(move || unsafe {
@@ -849,8 +993,9 @@ pub fn run() {
                     let mut scanner = TaskbarScanner::new();
                     let mut last_slot: Option<TaskbarSlot> = None;
                     let mut last_backdrop_sig: Option<(String, u32, String, String, u32, i32, i32)> = None;
-                    let mut transient_misses: u8 = 0;
+                    let mut first_miss_at: Option<Instant> = None;
                     let mut initial_trimmed = false;
+                    let mut drop_reinjected = false;
 
                     loop {
                         let (
@@ -903,7 +1048,8 @@ pub fn run() {
                         let is_compact = auto_compact
                             && tb_state.music_mode_selected.load(Ordering::Relaxed)
                             && !tb_state.media_playing.load(Ordering::Relaxed)
-                            && !tb_state.audio_active.load(Ordering::Relaxed);
+                            && !tb_state.audio_active.load(Ordering::Relaxed)
+                            && !tb_state.file_drag_hovering.load(Ordering::Relaxed);
 
                         match scanner.evaluate_slot(
                             auto_fill,
@@ -915,7 +1061,7 @@ pub fn run() {
                             cap_hwnd,
                         ) {
                             SlotDecision::Found(slot) => {
-                                transient_misses = 0;
+                                first_miss_at = None;
                                 let was_visible = tb_state.capsule_visible.load(Ordering::Relaxed);
                                 if last_slot != Some(slot) || !was_visible {
                                     if let Some(prev) = last_slot {
@@ -968,6 +1114,28 @@ pub fn run() {
                                     last_slot = Some(slot);
                                     tb_state.capsule_visible.store(true, Ordering::Relaxed);
                                     tb_state.sync_spectrum_gate();
+
+                                    if !drop_reinjected {
+                                        drop_reinjected = true;
+                                        let reinject_app = tb_app.clone();
+                                        let reinject_state = tb_state.clone();
+                                        std::thread::spawn(move || {
+                                            std::thread::sleep(Duration::from_millis(750));
+                                            let app_for_cb = reinject_app.clone();
+                                            let _ = reinject_app.run_on_main_thread(move || {
+                                                let h = reinject_state
+                                                    .capsule_hwnd
+                                                    .load(Ordering::Relaxed);
+                                                let cb_app = app_for_cb.clone();
+                                                let cb_state = reinject_state.clone();
+                                                register_capsule_ole_drop_targets(h, move |sig| {
+                                                    dispatch_inbound_drop_signal(
+                                                        sig, &cb_app, &cb_state,
+                                                    );
+                                                });
+                                            });
+                                        });
+                                    }
                                 } else {
                                     ensure_capsule_topmost(cap_hwnd);
                                 }
@@ -997,9 +1165,9 @@ pub fn run() {
                                 }
                             }
                             SlotDecision::TransientMiss => {
-                                // Keep last verified slot visible across temporary UIA hiccups during app switches
-                                transient_misses = transient_misses.saturating_add(1);
-                                if last_slot.is_some() && transient_misses < 4 {
+                                // Keep last verified slot visible for a full 5s grace window across Explorer/Start Menu UIA hiccups
+                                let started = *first_miss_at.get_or_insert_with(Instant::now);
+                                if last_slot.is_some() && started.elapsed() < Duration::from_secs(5) {
                                     ensure_capsule_topmost(cap_hwnd);
                                 } else if tb_state.capsule_visible.load(Ordering::Relaxed) || last_slot.is_some() {
                                     hide_capsule_window(cap_hwnd);
@@ -1009,7 +1177,7 @@ pub fn run() {
                                 }
                             }
                             SlotDecision::HideNow => {
-                                transient_misses = 0;
+                                first_miss_at = None;
                                 if tb_state.capsule_visible.load(Ordering::Relaxed) || last_slot.is_some() {
                                     hide_capsule_window(cap_hwnd);
                                     last_slot = None;

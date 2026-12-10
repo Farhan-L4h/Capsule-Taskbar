@@ -44,6 +44,7 @@ interface AppSettings {
   fontSizePx: number;
   spectrumWidthPx: number;
   spectrumBars: number;
+  spectrumStyle: "bars" | "equalizer" | "wave" | "mirror-wave" | "dots";
   showSpectrum: boolean;
   showMediaControls: boolean;
   animateLyrics: boolean;
@@ -99,6 +100,7 @@ let currentSettings: AppSettings = {
   fontSizePx: 12,
   spectrumWidthPx: 64,
   spectrumBars: 16,
+  spectrumStyle: "bars",
   showSpectrum: true,
   showMediaControls: true,
   animateLyrics: true,
@@ -391,8 +393,24 @@ function bindHorizontalWheel(scroller: HTMLElement): void {
   );
 }
 
-// Real-time Canvas 2D Material Design 3 Spectrum Visualizer
+// Real-time Canvas 2D Material Design 3 Spectrum Visualizer (5 Custom Styles)
 let lastSpectrumValues: number[] = new Array<number>(16).fill(0);
+let eqPeaks: number[] = new Array<number>(24).fill(0);
+
+function resampleSpectrum(values: number[], count: number, reduceMotion: boolean): number[] {
+  const out = new Array<number>(count);
+  const srcMax = Math.max(1, values.length - 1);
+  for (let i = 0; i < count; i++) {
+    const srcIdx = (i / Math.max(1, count - 1)) * srcMax;
+    const lo = Math.floor(srcIdx);
+    const hi = Math.min(values.length - 1, Math.ceil(srcIdx));
+    const frac = srcIdx - lo;
+    const interp = (values[lo] ?? 0) * (1 - frac) + (values[hi] ?? 0) * frac;
+    const raw = Math.max(0, Math.min(1, interp / 255));
+    out[i] = reduceMotion ? Math.round(raw * 4) / 4 : raw;
+  }
+  return out;
+}
 
 function drawSpectrumBars(values: number[]): void {
   lastSpectrumValues = values;
@@ -407,36 +425,132 @@ function drawSpectrumBars(values: number[]): void {
   const muted = styles.getPropertyValue("--md-sys-color-outline-variant").trim() || "#363d4b";
 
   const count = Math.max(8, Math.min(24, currentSettings.spectrumBars || 16));
+  const style = currentSettings.spectrumStyle || "bars";
+  const samples = resampleSpectrum(values.length ? values : [0, 0], count, reducedMotionQuery.matches);
+
+  if (style === "wave" || style === "mirror-wave") {
+    const padX = 3;
+    const usableW = Math.max(10, w - padX * 2);
+    const midY = h / 2;
+    const baseBottom = h - 2;
+    const anyActive = samples.some((v) => v > 0.03);
+
+    if (style === "wave") {
+      const pts = samples.map((v, i) => ({
+        x: padX + (i / Math.max(1, count - 1)) * usableW,
+        y: baseBottom - Math.max(1.5, v * (h - 4)),
+      }));
+
+      spectrumCtx.beginPath();
+      spectrumCtx.moveTo(pts[0].x, baseBottom);
+      spectrumCtx.lineTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cx = (pts[i].x + pts[i + 1].x) / 2;
+        const cy = (pts[i].y + pts[i + 1].y) / 2;
+        spectrumCtx.quadraticCurveTo(pts[i].x, pts[i].y, cx, cy);
+      }
+      const last = pts[pts.length - 1];
+      spectrumCtx.lineTo(last.x, last.y);
+      spectrumCtx.lineTo(last.x, baseBottom);
+      spectrumCtx.closePath();
+      spectrumCtx.fillStyle = anyActive && /^#[0-9a-fA-F]{6}$/.test(accent)
+        ? hexToRgba(accent, 0.25)
+        : "transparent";
+      spectrumCtx.fill();
+
+      spectrumCtx.beginPath();
+      spectrumCtx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const cx = (pts[i].x + pts[i + 1].x) / 2;
+        const cy = (pts[i].y + pts[i + 1].y) / 2;
+        spectrumCtx.quadraticCurveTo(pts[i].x, pts[i].y, cx, cy);
+      }
+      spectrumCtx.lineTo(last.x, last.y);
+      spectrumCtx.strokeStyle = anyActive ? accent : muted;
+      spectrumCtx.lineWidth = 1.7;
+      spectrumCtx.lineCap = "round";
+      spectrumCtx.stroke();
+    } else {
+      // mirror-wave (Symmetric Soundwave)
+      const halfMax = (h - 4) / 2;
+      const topPts = samples.map((v, i) => ({
+        x: padX + (i / Math.max(1, count - 1)) * usableW,
+        y: midY - Math.max(1, v * halfMax),
+      }));
+      const botPts = samples.map((v, i) => ({
+        x: padX + (i / Math.max(1, count - 1)) * usableW,
+        y: midY + Math.max(1, v * halfMax),
+      }));
+
+      spectrumCtx.beginPath();
+      spectrumCtx.moveTo(topPts[0].x, topPts[0].y);
+      for (let i = 0; i < topPts.length - 1; i++) {
+        const cx = (topPts[i].x + topPts[i + 1].x) / 2;
+        const cy = (topPts[i].y + topPts[i + 1].y) / 2;
+        spectrumCtx.quadraticCurveTo(topPts[i].x, topPts[i].y, cx, cy);
+      }
+      const lastTop = topPts[topPts.length - 1];
+      spectrumCtx.lineTo(lastTop.x, lastTop.y);
+
+      for (let i = botPts.length - 1; i > 0; i--) {
+        const cx = (botPts[i].x + botPts[i - 1].x) / 2;
+        const cy = (botPts[i].y + botPts[i - 1].y) / 2;
+        spectrumCtx.quadraticCurveTo(botPts[i].x, botPts[i].y, cx, cy);
+      }
+      spectrumCtx.lineTo(botPts[0].x, botPts[0].y);
+      spectrumCtx.closePath();
+      spectrumCtx.fillStyle = anyActive ? accent : muted;
+      spectrumCtx.fill();
+    }
+    return;
+  }
+
   const gap = count > 18 ? 1 : 2;
   const padX = 2;
   const barW = Math.max(2, Math.floor((w - padX * 2 - gap * (count - 1)) / count));
   const totalW = count * barW + (count - 1) * gap;
   const startX = Math.floor((w - totalW) / 2);
   const maxBarH = h - 4;
-  const reduceMotion = reducedMotionQuery.matches;
 
   for (let i = 0; i < count; i++) {
-    // Linearly resample 16 FFT bins to user-selected bar count (8..24)
-    const srcIdx = (i / Math.max(1, count - 1)) * (values.length - 1);
-    const lo = Math.floor(srcIdx);
-    const hi = Math.min(values.length - 1, Math.ceil(srcIdx));
-    const frac = srcIdx - lo;
-    const interp = (values[lo] ?? 0) * (1 - frac) + (values[hi] ?? 0) * frac;
-
-    const raw = interp / 255;
-    const norm = reduceMotion ? Math.round(raw * 4) / 4 : raw;
-    const barH = Math.max(3, Math.round(norm * maxBarH));
+    const norm = samples[i];
     const x = startX + i * (barW + gap);
-    const y = Math.round((h - barH) / 2);
 
-    spectrumCtx.fillStyle = raw > 0.03 ? accent : muted;
-    spectrumCtx.beginPath();
-    if (typeof spectrumCtx.roundRect === "function") {
-      spectrumCtx.roundRect(x, y, barW, barH, 2);
+    if (style === "equalizer") {
+      const barH = Math.max(2, Math.round(norm * (h - 5)));
+      const y = h - 2 - barH;
+      eqPeaks[i] = Math.max(norm, (eqPeaks[i] ?? 0) - 0.045);
+      const peakY = Math.max(1, Math.round(h - 3 - eqPeaks[i] * (h - 5)));
+
+      spectrumCtx.fillStyle = norm > 0.03 ? accent : muted;
+      spectrumCtx.fillRect(x, y, barW, barH);
+      if (eqPeaks[i] > 0.06) {
+        spectrumCtx.fillRect(x, Math.min(peakY, y - 1), barW, 1.5);
+      }
+    } else if (style === "dots") {
+      const midY = h / 2;
+      const offset = Math.round(norm * ((h - 6) / 2));
+      const r = Math.max(1.2, barW / 2);
+      spectrumCtx.fillStyle = norm > 0.03 ? accent : muted;
+      spectrumCtx.beginPath();
+      spectrumCtx.arc(x + r, midY - offset, r, 0, Math.PI * 2);
+      if (offset >= 2) {
+        spectrumCtx.arc(x + r, midY + offset, r, 0, Math.PI * 2);
+      }
+      spectrumCtx.fill();
     } else {
-      spectrumCtx.rect(x, y, barW, barH);
+      // Classic M3 centered rounded stadium bars
+      const barH = Math.max(3, Math.round(norm * maxBarH));
+      const y = Math.round((h - barH) / 2);
+      spectrumCtx.fillStyle = norm > 0.03 ? accent : muted;
+      spectrumCtx.beginPath();
+      if (typeof spectrumCtx.roundRect === "function") {
+        spectrumCtx.roundRect(x, y, barW, barH, 2);
+      } else {
+        spectrumCtx.rect(x, y, barW, barH);
+      }
+      spectrumCtx.fill();
     }
-    spectrumCtx.fill();
   }
 }
 
@@ -576,10 +690,15 @@ function renderShelf(): void {
   shelfScroller.replaceChildren();
 
   if (items.length === 0) {
-    const empty = document.createElement("span");
-    empty.className = "empty-hint";
+    const empty = document.createElement("button");
+    empty.type = "button";
+    empty.className = "empty-hint empty-hint-btn";
     empty.textContent =
-      shelfTab === "temp" ? "Tarik file atau klik +" : "Pin file atau klik +";
+      shelfTab === "temp" ? "Tarik file atau klik + pilih" : "Pin file atau klik + pilih";
+    empty.title = "Klik untuk memilih file dari komputer, atau tarik file langsung ke kapsul";
+    empty.addEventListener("click", () => {
+      document.getElementById("btn-shelf-add")?.click();
+    });
     shelfScroller.append(empty);
     return;
   }
@@ -664,9 +783,14 @@ function renderClipboard(): void {
   btnClearClip.hidden = clipboardItems.length === 0;
 
   if (clipboardItems.length === 0) {
-    const empty = document.createElement("span");
-    empty.className = "empty-hint";
+    const empty = document.createElement("button");
+    empty.type = "button";
+    empty.className = "empty-hint empty-hint-btn";
     empty.textContent = "Salin teks atau klik Snip";
+    empty.title = "Klik untuk mulai Snip area layar";
+    empty.addEventListener("click", () => {
+      document.getElementById("btn-snip")?.click();
+    });
     clipboardScroller.append(empty);
     return;
   }
@@ -773,10 +897,12 @@ async function init(): Promise<void> {
   // Shelf sub-tabs, native file picker +, & clear
   btnShelfTemp.addEventListener("click", () => {
     shelfTab = "temp";
+    void invoke("set_shelf_tab", { permanent: false });
     renderShelf();
   });
   btnShelfPerm.addEventListener("click", () => {
     shelfTab = "perm";
+    void invoke("set_shelf_tab", { permanent: true });
     renderShelf();
   });
   document.getElementById("btn-shelf-add")?.addEventListener("click", () => {
@@ -899,6 +1025,34 @@ async function init(): Promise<void> {
     if (MODES.includes(ev.payload) && ev.payload !== activeMode) {
       selectMode(ev.payload, false);
     }
+  });
+
+  await listen<boolean>("file-drag-hover", (ev) => {
+    if (ev.payload) {
+      if (activeMode !== "shelf") {
+        selectMode("shelf", false);
+      }
+      shellEl.classList.add("drag-active");
+      dropBanner.textContent =
+        shelfTab === "perm"
+          ? "Lepas file ke Rak Permanen"
+          : "Lepas file ke Rak Sementara";
+      dropBanner.hidden = false;
+    } else {
+      shellEl.classList.remove("drag-active");
+      dropBanner.hidden = true;
+    }
+  });
+
+  await listen<number>("file-drag-dropped", (ev) => {
+    shellEl.classList.remove("drag-active");
+    dropBanner.hidden = true;
+    const n = ev.payload || 1;
+    announce(
+      shelfTab === "perm"
+        ? `${n} file disimpan Permanen`
+        : `${n} file masuk Rak Sementara`
+    );
   });
 
   await listen<ShelfStatePayload>("shelf-updated", (ev) => {

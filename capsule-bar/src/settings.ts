@@ -20,6 +20,7 @@ interface AppSettings {
   fontSizePx: number;
   spectrumWidthPx: number;
   spectrumBars: number;
+  spectrumStyle: "bars" | "equalizer" | "wave" | "mirror-wave" | "dots";
   showSpectrum: boolean;
   showMediaControls: boolean;
   animateLyrics: boolean;
@@ -57,6 +58,7 @@ const radiusEl = el<HTMLInputElement>("inp-radius");
 const fontSizeEl = el<HTMLInputElement>("inp-font-size");
 const specWidthEl = el<HTMLInputElement>("inp-spec-width");
 const specBarsEl = el<HTMLInputElement>("inp-spec-bars");
+const specStyleEl = el<HTMLSelectElement>("inp-spec-style");
 const showSpecEl = el<HTMLInputElement>("inp-show-spec");
 const showMediaEl = el<HTMLInputElement>("inp-show-media");
 const animLyricsEl = el<HTMLInputElement>("inp-anim-lyrics");
@@ -179,6 +181,7 @@ function populateFromSettings(s: AppSettings): void {
   fontSizeEl.value = String(s.fontSizePx);
   specWidthEl.value = String(s.spectrumWidthPx);
   specBarsEl.value = String(s.spectrumBars);
+  specStyleEl.value = s.spectrumStyle || "bars";
   showSpecEl.checked = s.showSpectrum;
   showMediaEl.checked = s.showMediaControls;
   animLyricsEl.checked = s.animateLyrics;
@@ -225,6 +228,7 @@ function scheduleSave(): void {
         fontSizePx: Number(fontSizeEl.value) || 12,
         spectrumWidthPx: Number(specWidthEl.value) || 64,
         spectrumBars: Number(specBarsEl.value) || 16,
+        spectrumStyle: specStyleEl.value || "bars",
         showSpectrum: showSpecEl.checked,
         showMediaControls: showMediaEl.checked,
         animateLyrics: animLyricsEl.checked,
@@ -266,6 +270,7 @@ async function initSettings(): Promise<void> {
     fontSizePx: 12,
     spectrumWidthPx: 64,
     spectrumBars: 16,
+    spectrumStyle: "bars",
     showSpectrum: true,
     showMediaControls: true,
     animateLyrics: true,
@@ -329,6 +334,7 @@ async function initSettings(): Promise<void> {
     animStyleEl,
     lyricAnimStyleEl,
     blurStyleEl,
+    specStyleEl,
     showSpecEl,
     showMediaEl,
     animLyricsEl,

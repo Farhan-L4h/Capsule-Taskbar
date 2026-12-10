@@ -26,25 +26,27 @@ use windows::Win32::System::Com::{
 };
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::Shell::{
-    DefSubclassProc, FileOpenDialog, IFileOpenDialog, SetWindowSubclass, FOS_ALLOWMULTISELECT,
-    FOS_FILEMUSTEXIST, SIGDN_FILESYSPATH,
+    DefSubclassProc, DragAcceptFiles, DragFinish, DragQueryFileW, FileOpenDialog, IFileOpenDialog,
+    SetWindowSubclass, FOS_ALLOWMULTISELECT, FOS_FILEMUSTEXIST, HDROP, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowThreadProcessId,
-    IsWindowVisible, RegisterWindowMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
-    ShowWindow, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_HWNDPREV,
-    HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
-    WM_CLIPBOARDUPDATE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WS_EX_APPWINDOW,
+    ChangeWindowMessageFilterEx, FindWindowW, GetForegroundWindow, GetWindow, GetWindowLongPtrW,
+    GetWindowThreadProcessId, IsWindowVisible, RegisterWindowMessageW, SetForegroundWindow,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_FOREGROUND,
+    GWL_EXSTYLE, GW_HWNDPREV, HWND_NOTOPMOST, HWND_TOPMOST, MSGFLT_ALLOW, SWP_NOACTIVATE,
+    SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE,
+    WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS, WM_CLIPBOARDUPDATE, WM_COPYDATA,
+    WM_DISPLAYCHANGE, WM_DPICHANGED, WM_DROPFILES, WM_SETTINGCHANGE, WS_EX_APPWINDOW,
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub enum NativeWindowSignal {
     TaskbarChanged,
     ForegroundChanged,
     ClipboardUpdated,
+    FilesDropped(Vec<String>),
 }
 
 static SIGNAL_TX: OnceLock<UnboundedSender<NativeWindowSignal>> = OnceLock::new();
@@ -81,6 +83,10 @@ pub fn install_capsule_window_hooks(hwnd_raw: isize, tx: UnboundedSender<NativeW
         SetWindowLongPtrW(hwnd, GWL_EXSTYLE, new_ex);
 
         let _ = AddClipboardFormatListener(hwnd);
+        DragAcceptFiles(hwnd, true);
+        let _ = ChangeWindowMessageFilterEx(hwnd, WM_DROPFILES, MSGFLT_ALLOW, None);
+        let _ = ChangeWindowMessageFilterEx(hwnd, WM_COPYDATA, MSGFLT_ALLOW, None);
+        let _ = ChangeWindowMessageFilterEx(hwnd, 0x0049, MSGFLT_ALLOW, None); // WM_COPYGLOBALDATA
         let _ = SetWindowSubclass(hwnd, Some(capsule_subclass_proc), 0xCA95, 0);
         // Instant notification when user switches apps, opens/closes Start Menu, or clicks Shell_TrayWnd
         let _ = SetWinEventHook(
@@ -125,6 +131,28 @@ unsafe extern "system" fn capsule_subclass_proc(
         if let Some(tx) = SIGNAL_TX.get() {
             let _ = tx.send(NativeWindowSignal::ClipboardUpdated);
         }
+    } else if umsg == WM_DROPFILES {
+        let hdrop = HDROP(wparam.0 as *mut _);
+        let count = DragQueryFileW(hdrop, 0xFFFFFFFF, None);
+        let mut paths = Vec::new();
+        for i in 0..count {
+            let len = DragQueryFileW(hdrop, i, None) as usize;
+            if len > 0 {
+                let mut buf = vec![0u16; len + 1];
+                DragQueryFileW(hdrop, i, Some(&mut buf));
+                let s = String::from_utf16_lossy(&buf[..len]).to_string();
+                if !s.is_empty() {
+                    paths.push(s);
+                }
+            }
+        }
+        DragFinish(hdrop);
+        if !paths.is_empty() {
+            if let Some(tx) = SIGNAL_TX.get() {
+                let _ = tx.send(NativeWindowSignal::FilesDropped(paths));
+            }
+        }
+        return LRESULT(0);
     }
 
     DefSubclassProc(hwnd, umsg, wparam, lparam)
@@ -154,10 +182,11 @@ unsafe fn is_taskbar_above_capsule(capsule_hwnd: HWND) -> bool {
     if taskbar.0.is_null() {
         return false;
     }
-    // Walk windows ABOVE capsule_hwnd (GW_HWNDPREV moves toward the top of the Z-order)
+    // Walk windows ABOVE capsule_hwnd (GW_HWNDPREV moves toward the top of the Z-order).
+    // Windows 10 desktops often have 200+ invisible IME/DWM topmost HWNDs, so allow up to 4096.
     let mut cur = GetWindow(capsule_hwnd, GW_HWNDPREV).unwrap_or_default();
     let mut guard = 0usize;
-    while !cur.0.is_null() && guard < 128 {
+    while !cur.0.is_null() && guard < 4096 {
         if cur == taskbar {
             return true;
         }

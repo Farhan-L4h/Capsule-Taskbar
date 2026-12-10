@@ -44,6 +44,9 @@ fn def_spec_w() -> u32 {
 fn def_spec_bars() -> u32 {
     16
 }
+fn def_spec_style() -> String {
+    "bars".to_string()
+}
 fn def_opacity() -> u32 {
     98
 }
@@ -114,6 +117,8 @@ pub struct AppSettings {
     pub spectrum_width_px: u32,
     #[serde(default = "def_spec_bars")]
     pub spectrum_bars: u32,
+    #[serde(default = "def_spec_style")]
+    pub spectrum_style: String,
     #[serde(default = "def_true")]
     pub show_spectrum: bool,
     #[serde(default = "def_true")]
@@ -159,6 +164,7 @@ impl Default for AppSettings {
             font_size_px: 12,
             spectrum_width_px: 64,
             spectrum_bars: 16,
+            spectrum_style: "bars".to_string(),
             show_spectrum: true,
             show_media_controls: true,
             animate_lyrics: true,
@@ -253,6 +259,10 @@ pub fn sanitize_settings(mut s: AppSettings) -> AppSettings {
     s.font_size_px = s.font_size_px.clamp(10, 15);
     s.spectrum_width_px = s.spectrum_width_px.clamp(36, 128);
     s.spectrum_bars = s.spectrum_bars.clamp(8, 24);
+    s.spectrum_style = match s.spectrum_style.as_str() {
+        "equalizer" | "wave" | "mirror-wave" | "dots" => s.spectrum_style,
+        _ => "bars".to_string(),
+    };
     s.opacity_percent = s.opacity_percent.clamp(65, 100);
     s.max_clipboard_items = s.max_clipboard_items.clamp(5, 80);
 

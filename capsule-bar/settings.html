@@ -23,9 +23,16 @@
         <span class="settings-status" id="save-status" role="status" aria-live="polite">Tersimpan lokal</span>
       </header>
 
+      <nav class="settings-quick-nav" aria-label="Navigasi cepat bagian pengaturan">
+        <a href="#group-sizing" class="quick-nav-pill">Ukuran &amp; Posisi</a>
+        <a href="#group-content" class="quick-nav-pill">Musik &amp; Spektrum</a>
+        <a href="#group-appearance" class="quick-nav-pill">Tampilan &amp; Warna</a>
+        <a href="#group-system" class="quick-nav-pill">Utilitas &amp; Sistem</a>
+      </nav>
+
       <main>
         <!-- 1. Taskbar Auto-Fill & Manual Capsule Sizing -->
-        <section class="settings-group" aria-labelledby="sec-sizing">
+        <section class="settings-group" id="group-sizing" aria-labelledby="sec-sizing">
           <h2 id="sec-sizing">Ukuran &amp; Posisi Kapsul</h2>
 
           <div class="field-row">
@@ -94,7 +101,7 @@
         </section>
 
         <!-- 2. Content, Typography & Music Spectrum -->
-        <section class="settings-group" aria-labelledby="sec-content">
+        <section class="settings-group" id="group-content" aria-labelledby="sec-content">
           <h2 id="sec-content">Konten, Lirik &amp; Spektrum Audio</h2>
 
           <div class="field-row">
@@ -105,6 +112,22 @@
             <div class="field-control range-control">
               <input id="inp-font-size" type="range" class="m3-slider" min="10" max="15" step="1" />
               <span class="range-value" id="val-font-size">12 px</span>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field-info">
+              <label for="inp-spec-style">Gaya Visual Spektrum</label>
+              <span class="field-hint">Pilih bentuk visualisasi equalizer realtime di Mode Musik</span>
+            </div>
+            <div class="field-control">
+              <select id="inp-spec-style" class="settings-select">
+                <option value="bars">Pill Bars (M3 Tengah)</option>
+                <option value="equalizer">Equalizer Klasik (Peak Bawah)</option>
+                <option value="wave">Smooth Wave (Gelombang Halus)</option>
+                <option value="mirror-wave">Symmetric Soundwave (Simetris)</option>
+                <option value="dots">Dynamic Dots (Titik Matriks)</option>
+              </select>
             </div>
           </div>
 
@@ -179,7 +202,7 @@
         </section>
 
         <!-- 3. Custom Appearance, Blur & M3 Theme -->
-        <section class="settings-group" aria-labelledby="sec-appearance">
+        <section class="settings-group" id="group-appearance" aria-labelledby="sec-appearance">
           <h2 id="sec-appearance">Tampilan Kustom, Blur &amp; Warna</h2>
 
           <div class="field-row">
@@ -300,7 +323,7 @@
         </section>
 
         <!-- 4. Utilities, System & Reset -->
-        <section class="settings-group" aria-labelledby="sec-system">
+        <section class="settings-group" id="group-system" aria-labelledby="sec-system">
           <h2 id="sec-system">Utilitas &amp; Sistem</h2>
 
           <div class="field-row">

@@ -4,6 +4,9 @@ use windows::Win32::Graphics::Gdi::{
     GetMonitorInfoW, MonitorFromWindow, HMONITOR, MONITORINFO, MONITOR_DEFAULTTONEAREST,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+use windows::Win32::System::Threading::{
+    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+};
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, TreeScope_Descendants, UIA_ButtonControlTypeId,
     UIA_ControlTypePropertyId,
@@ -13,10 +16,10 @@ use windows::Win32::UI::Shell::{
     SHAppBarMessage, ABM_GETSTATE, ABM_GETTASKBARPOS, ABS_AUTOHIDE, APPBARDATA,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow,
-    GetWindowRect, IsWindowVisible,
+    EnumChildWindows, FindWindowW, GetClassNameW, GetCursorPos, GetForegroundWindow, GetWindow,
+    GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, GW_HWNDPREV,
 };
-use windows_core::{w, VARIANT};
+use windows_core::{w, PWSTR, VARIANT};
 
 const MIN_TASKBAR_HEIGHT_PX: i32 = 24;
 const MIN_USABLE_WIDTH_DIP: f64 = 220.0;
@@ -98,7 +101,12 @@ impl TaskbarScanner {
             }
 
             if hide_on_fullscreen
-                && is_monitor_covered_by_fullscreen(monitor, &mon_info.rcMonitor, capsule_hwnd_raw)
+                && is_monitor_covered_by_fullscreen(
+                    taskbar,
+                    monitor,
+                    &mon_info.rcMonitor,
+                    capsule_hwnd_raw,
+                )
             {
                 return SlotDecision::HideNow;
             }
@@ -266,12 +274,17 @@ unsafe fn is_cursor_near_rect(rect: &RECT) -> bool {
 }
 
 unsafe fn is_monitor_covered_by_fullscreen(
+    taskbar: HWND,
     monitor: HMONITOR,
     mon_rect: &RECT,
     capsule_hwnd_raw: isize,
 ) -> bool {
     let fg = GetForegroundWindow();
-    if fg.0.is_null() || fg.0 as isize == capsule_hwnd_raw || !IsWindowVisible(fg).as_bool() {
+    if fg.0.is_null()
+        || fg == taskbar
+        || fg.0 as isize == capsule_hwnd_raw
+        || !IsWindowVisible(fg).as_bool()
+    {
         return false;
     }
 
@@ -291,6 +304,12 @@ unsafe fn is_monitor_covered_by_fullscreen(
         return false;
     }
 
+    if let Some(exe_name) = get_window_exe_basename(fg) {
+        if is_ignored_shell_process(&exe_name) {
+            return false;
+        }
+    }
+
     let fg_mon = MonitorFromWindow(fg, MONITOR_DEFAULTTONEAREST);
     if fg_mon != monitor {
         return false;
@@ -301,10 +320,66 @@ unsafe fn is_monitor_covered_by_fullscreen(
         return false;
     }
 
-    fg_rect.left <= mon_rect.left
+    let covers_screen = fg_rect.left <= mon_rect.left
         && fg_rect.top <= mon_rect.top
         && fg_rect.right >= mon_rect.right
-        && fg_rect.bottom >= mon_rect.bottom
+        && fg_rect.bottom >= mon_rect.bottom;
+    if !covers_screen {
+        return false;
+    }
+
+    // Crucial guard: if Shell_TrayWnd is stacked ABOVE fg in Z-order, the Windows taskbar
+    // itself is visible on screen (e.g., Start Menu, Search, Action Center, or maximized borderless
+    // behind taskbar), so we must NEVER hide the capsule!
+    !is_first_above_second(taskbar, fg)
+}
+
+unsafe fn is_first_above_second(upper: HWND, lower: HWND) -> bool {
+    let mut cur = GetWindow(lower, GW_HWNDPREV).unwrap_or_default();
+    let mut guard = 0usize;
+    while !cur.0.is_null() && guard < 4096 {
+        if cur == upper {
+            return true;
+        }
+        cur = GetWindow(cur, GW_HWNDPREV).unwrap_or_default();
+        guard += 1;
+    }
+    false
+}
+
+unsafe fn get_window_exe_basename(hwnd: HWND) -> Option<String> {
+    let mut pid: u32 = 0;
+    GetWindowThreadProcessId(hwnd, Some(&mut pid));
+    if pid == 0 {
+        return None;
+    }
+    let proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+    let mut buf = [0u16; 260];
+    let mut len = buf.len() as u32;
+    let ok = QueryFullProcessImageNameW(proc, PROCESS_NAME_WIN32, PWSTR(buf.as_mut_ptr()), &mut len)
+        .is_ok();
+    let _ = windows::Win32::Foundation::CloseHandle(proc);
+    if !ok || len == 0 {
+        return None;
+    }
+    let full = String::from_utf16_lossy(&buf[..len as usize]);
+    full.rsplit(['\\', '/'])
+        .next()
+        .map(|s| s.to_ascii_lowercase())
+}
+
+pub fn is_ignored_shell_process(exe_lower: &str) -> bool {
+    matches!(
+        exe_lower,
+        "explorer.exe"
+            | "startmenuexperiencehost.exe"
+            | "searchapp.exe"
+            | "searchhost.exe"
+            | "searchui.exe"
+            | "shellexperiencehost.exe"
+            | "textinputhost.exe"
+            | "lockapp.exe"
+    )
 }
 
 unsafe fn find_tray_left_edge(taskbar: HWND) -> Option<i32> {
@@ -448,8 +523,15 @@ mod tests {
         assert!(is_ignored_shell_overlay_class("MultitaskingViewFrame"));
         assert!(is_ignored_shell_overlay_class("TaskSwitcherWnd"));
         assert!(is_ignored_shell_overlay_class("Windows.UI.Core.CoreWindow"));
+        assert!(is_ignored_shell_overlay_class("StartMenuSizingFrame"));
         assert!(is_ignored_shell_overlay_class("Shell_TrayWnd"));
         assert!(!is_ignored_shell_overlay_class("Chrome_WidgetWin_1"));
+
+        assert!(is_ignored_shell_process("startmenuexperiencehost.exe"));
+        assert!(is_ignored_shell_process("searchapp.exe"));
+        assert!(is_ignored_shell_process("shellexperiencehost.exe"));
+        assert!(is_ignored_shell_process("explorer.exe"));
+        assert!(!is_ignored_shell_process("vlc.exe"));
     }
 
     #[test]

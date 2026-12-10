@@ -8,24 +8,11 @@
   </head>
   <body class="bar-body">
     <main class="capsule-shell" id="waybar-shell" aria-label="Capsule Taskbar">
-      <!-- Active Mode Stage (Left-to-Right: Spectrum -> Lyric -> Controls | Shelf | Utility) -->
+      <!-- Active Mode Stage (Left-to-Right: Controls -> Spectrum -> Lyric | Shelf | Utility) -->
       <div class="mode-stage">
-        <!-- MODE 1: MUSIC + SPECTRUM + LYRICS -->
+        <!-- MODE 1: CONTROLS + SPECTRUM + LYRICS -->
         <div role="tabpanel" id="panel-music" aria-labelledby="tab-music">
           <div class="panel-inner music-strip">
-            <div class="m3-spectrum-wrap">
-              <canvas
-                id="spectrum-canvas"
-                class="spectrum-canvas"
-                width="64"
-                height="20"
-                role="img"
-                aria-label="Visualisasi spektrum audio realtime"
-              ></canvas>
-            </div>
-            <div class="lyric-viewport" id="lyric-viewport" title="Belum ada sesi media aktif">
-              <span class="lyric-line is-muted" id="lyric-text">Tidak ada musik</span>
-            </div>
             <div class="transport-group" role="group" aria-label="Kontrol pemutar musik">
               <button type="button" class="m3-icon-btn" id="btn-prev" aria-label="Lagu sebelumnya" title="Lagu sebelumnya">
                 <svg aria-hidden="true" viewBox="0 0 16 16" width="12" height="12">
@@ -42,6 +29,19 @@
                   <path d="M12.5 3.5v9M3.5 3.8 10 8l-6.5 4.2V3.8Z" fill="currentColor" stroke="currentColor" stroke-width="1.1" stroke-linejoin="round"/>
                 </svg>
               </button>
+            </div>
+            <div class="m3-spectrum-wrap">
+              <canvas
+                id="spectrum-canvas"
+                class="spectrum-canvas"
+                width="64"
+                height="20"
+                role="img"
+                aria-label="Visualisasi spektrum audio realtime"
+              ></canvas>
+            </div>
+            <div class="lyric-viewport" id="lyric-viewport" title="Belum ada sesi media aktif">
+              <span class="lyric-line is-muted" id="lyric-text">Tidak ada musik</span>
             </div>
           </div>
         </div>
@@ -120,6 +120,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Subtle Workspace / Navigation Divider -->
+      <span class="rail-divider" aria-hidden="true"></span>
 
       <!-- M3 Navigation Pill Rail (Right-side before Settings) -->
       <div
