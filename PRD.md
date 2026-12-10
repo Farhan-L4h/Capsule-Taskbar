@@ -19,9 +19,9 @@ Alih-alih membuka banyak jendela popup yang menutupi layar atau membuat *notch* 
 ## 2. Sasaran Utama (Goals) & Non-Goals
 
 ### Goals
-1. **Penempatan Presisi & Stabil di Taskbar Windows 10:** Hanya menempati celah kosong taskbar horizontal sebelah kiri panah tray `^`, mempertahankan Z-order `HWND_TOPMOST` secara instan saat pindah aplikasi (`SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`), tahan terhadap *transient miss* UI Automation (`SlotDecision::TransientMiss` dengan toleransi 3 tick), dan mengabaikan overlay shell (`Alt+Tab`, Start Menu, Search, `CoreWindow`) agar tidak salah memicu *hide on fullscreen*.
+1. **Penempatan Presisi & Stabil di Taskbar Windows 10:** Hanya menempati celah kosong taskbar horizontal sebelah kiri panah tray `^`, mendeteksi secara aktif bila `Shell_TrayWnd` naik di atas kapsul (`GetWindow(GW_HWNDPREV)`) saat membuka/menutup Start Menu dan langsung mempromosikan ulang Z-order (`NOTOPMOST -> TOPMOST` via `EVENT_SYSTEM_FOREGROUND` + `EVENT_SYSTEM_CAPTUREEND` + re-check 120ms/240ms), tahan terhadap *transient miss* UI Automation (`SlotDecision::TransientMiss` 3 tick), serta mengabaikan seluruh overlay shell Windows (`Alt+Tab`, Start Menu, Search, `CoreWindow`, `StartMenuSizingFrame`, `TaskListThumbnailWnd`).
 2. **Auto-Compact & Animasi Smooth 60fps:** Otomatis mengecil saat Mode Musik idle (`150–320 px`, default `196 px`) dan melebar halus (interpolasi Win32 60fps yang aman di dalam batas ruang kosong taskbar) saat musik mulai atau berpindah ke Mode Rak File / Utilitas. Gaya animasi global dapat dipilih di Pengaturan (`Bounce Smooth`, `Fluid M3`, `Snappy`, `Minimal`).
-3. **Kustomisasi Tampilan Lengkap (Blur, Warna, Ukuran, Latar):** Mendukung efek **Windows 10 Native Glass Blur & Frosted Acrylic** (`SetWindowCompositionAttribute` + `CreateRoundRectRgn` yang mengikuti sudut radius kapsul secara presisi), warna kustom **Background**, **Teks/Lirik**, **Border**, dan **Aksen**, plus **Opasitas**, **Tinggi**, **Radius Sudut**, **Ukuran Font**, dan **Spektrum**.
+3. **Kustomisasi Tampilan Lengkap (Blur, Warna, Ukuran, Latar):** Mendukung efek **Windows 10 Native Glass Blur & Frosted Acrylic** (`SetWindowCompositionAttribute` + `CreateRoundRectRgn` yang mengikuti sudut radius kapsul secara presisi), warna kustom **Background**, **Teks/Lirik**, **Border**, dan **Aksen dinamis menyeluruh** (otomatis menurunkan `primary`, `on-primary`, `secondary-container`, `on-secondary-container`, dan state hover/pressed untuk seluruh tombol aksi, Play/Pause, Snip/Full, tab navigasi aktif, segmented button, pin, toast, dan kontrol Pengaturan).
 4. **Spektrum Audio Realtime + Gaya Animasi Lirik Kustom:** Waveform spektrum 8–24 bar membulat (`roundRect`, terpusat vertikal) dari Rust WASAPI Loopback + 1024-pt Hann FFT (zero-allocation, otomatis *sleep* 0% CPU saat hening) berdampingan dengan lirik sinkron GSMTC + LRCLIB dengan 6 pilihan gaya animasi: **Expressive (Spring Lift)**, **Smooth Swipe**, **Bounce Spring**, **Soft Fade**, **Horizontal Glide**, dan **Nonaktif**, ditambah *auto-scroll marquee* halus untuk baris panjang.
 5. **Rak File (Sementara & Permanen) dengan Native Drag-In & Drag-Out:** Tarik file masuk ke bar (otomatis berpindah ke Mode Rak File), tombol **`+`** (`IFileOpenDialog` multi-select), tab M3 Segmented Button **`Sem`** vs **`Perm`** (`📌`), dan tarik chip file keluar langsung ke aplikasi Windows lain via native OLE `DoDragDrop` (`SHCreateShellItemArrayFromIDLists` + `BHID_DataObject`).
 6. **Manajemen Clipboard & Screenshot Cepat:** Pantau riwayat clipboard teks & gambar secara event-driven (`WM_CLIPBOARDUPDATE`, 0 polling), tombol **`Snip`** meluncurkan **Snip bawaan Windows (`ms-screenclip:` / Win+Shift+S)** yang hasilnya otomatis ditangkap ke bar, serta tombol **`Full`** untuk tangkapan layar penuh.
@@ -39,8 +39,8 @@ Alih-alih membuka banyak jendela popup yang menutupi layar atau membuat *notch* 
 Di dalam celah kosong taskbar (`tinggi 26–44px`, lebar penuh otomatis atau manual `220–1200 DIP`, compact idle `150–320 DIP`), kapsul memakai bentuk yang dapat dikustom dari kotak rapi (`4px`) hingga *stadium pill* (`9999px`) dengan 3 area:
 
 ```text
-( [ (♪) 📁 ✂ ]   │   Isi Aktif Sesuai Mode (Musik / Rak File / Utilitas)   │  ⚙ )
-  M3 Nav Rail        Workspace Strip (zero-overflow & scroll horizontal)      Settings
+(  [Spektrum]  [Lirik / Rak File / Clipboard]  [Prev ▶ Next]   │   [ (♪) 📁 ✂ ]   │  ⚙  )
+   Workspace Strip (Kiri → Kanan: Spektrum → Lirik → Kontrol)       M3 Nav Rail     Settings
 ```
 
 ### Mode 1: Musik, Spektrum & Lirik Beranimasi (`♪`)

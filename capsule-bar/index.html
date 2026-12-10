@@ -8,59 +8,7 @@
   </head>
   <body class="bar-body">
     <main class="capsule-shell" id="waybar-shell" aria-label="Capsule Taskbar">
-      <!-- M3 Navigation Pill Rail -->
-      <div
-        class="m3-nav-rail"
-        id="mode-tablist"
-        role="tablist"
-        focusgroup="tablist nomemory"
-        aria-label="Pilih mode bar"
-      >
-        <button
-          type="button"
-          role="tab"
-          id="tab-music"
-          data-mode="music"
-          aria-selected="true"
-          focusgroupstart
-          aria-label="Mode Musik dan Lirik"
-          title="Musik, Spektrum & Lirik (Scroll untuk ganti mode)"
-        >
-          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
-            <path d="M3.5 13V8M7.2 14V4M10.8 12.2V6.2M14.5 13.5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
-          </svg>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-shelf"
-          data-mode="shelf"
-          aria-selected="false"
-          aria-label="Mode Rak File"
-          title="Rak File Sementara & Permanen"
-        >
-          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
-            <path d="M2.5 5.2A1.7 1.7 0 0 1 4.2 3.5h2.9l1.5 1.7h5.2a1.7 1.7 0 0 1 1.7 1.7v6a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7v-7.7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
-          </svg>
-          <span class="m3-badge" id="shelf-count-badge" hidden>0</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          id="tab-utility"
-          data-mode="utility"
-          aria-selected="false"
-          aria-label="Mode Clipboard dan Screenshot"
-          title="Clipboard & Screenshot"
-        >
-          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
-            <rect x="4" y="3.5" width="10" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
-            <path d="M6.8 3h4.4M6.8 7.6h4.4M6.8 10.8h2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          </svg>
-        </button>
-      </div>
-
-      <!-- Active Mode Stage (Single Grid Cell for hidden="until-found") -->
+      <!-- Active Mode Stage (Left-to-Right: Spectrum -> Lyric -> Controls | Shelf | Utility) -->
       <div class="mode-stage">
         <!-- MODE 1: MUSIC + SPECTRUM + LYRICS -->
         <div role="tabpanel" id="panel-music" aria-labelledby="tab-music">
@@ -171,6 +119,58 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <!-- M3 Navigation Pill Rail (Right-side before Settings) -->
+      <div
+        class="m3-nav-rail"
+        id="mode-tablist"
+        role="tablist"
+        focusgroup="tablist nomemory"
+        aria-label="Pilih mode bar"
+      >
+        <button
+          type="button"
+          role="tab"
+          id="tab-music"
+          data-mode="music"
+          aria-selected="true"
+          focusgroupstart
+          aria-label="Mode Musik dan Lirik"
+          title="Musik, Spektrum & Lirik (Scroll untuk ganti mode)"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <path d="M3.5 13V8M7.2 14V4M10.8 12.2V6.2M14.5 13.5V9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-shelf"
+          data-mode="shelf"
+          aria-selected="false"
+          aria-label="Mode Rak File"
+          title="Rak File Sementara & Permanen"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <path d="M2.5 5.2A1.7 1.7 0 0 1 4.2 3.5h2.9l1.5 1.7h5.2a1.7 1.7 0 0 1 1.7 1.7v6a1.7 1.7 0 0 1-1.7 1.7H4.2a1.7 1.7 0 0 1-1.7-1.7v-7.7Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+          </svg>
+          <span class="m3-badge" id="shelf-count-badge" hidden>0</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          id="tab-utility"
+          data-mode="utility"
+          aria-selected="false"
+          aria-label="Mode Clipboard dan Screenshot"
+          title="Clipboard & Screenshot"
+        >
+          <svg aria-hidden="true" viewBox="0 0 18 18" width="14" height="14">
+            <rect x="4" y="3.5" width="10" height="11.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+            <path d="M6.8 3h4.4M6.8 7.6h4.4M6.8 10.8h2.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+        </button>
       </div>
 
       <!-- Trailing Settings Icon Button -->

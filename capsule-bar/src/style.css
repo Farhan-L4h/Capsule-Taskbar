@@ -148,7 +148,7 @@ button:disabled,
 .capsule-shell {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   width: 100%;
   height: 100%;
@@ -678,18 +678,18 @@ button:disabled,
 }
 
 .m3-tonal-play {
-  background: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 @media (hover: hover) {
   .m3-icon-btn:hover {
     background: var(--md-state-hover);
-    color: var(--md-sys-color-on-surface);
+    color: var(--md-sys-color-primary);
   }
   .m3-tonal-play:hover {
-    background: var(--md-sys-color-secondary-container);
-    color: var(--md-sys-color-on-secondary-container);
+    background: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
   }
   .m3-icon-btn.subtle-danger:hover {
     background: var(--md-sys-color-error-container);

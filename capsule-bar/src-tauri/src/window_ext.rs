@@ -30,12 +30,13 @@ use windows::Win32::UI::Shell::{
     FOS_FILEMUSTEXIST, SIGDN_FILESYSPATH,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetForegroundWindow, GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible,
-    RegisterWindowMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow,
-    EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_CLIPBOARDUPDATE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE,
-    WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    FindWindowW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowThreadProcessId,
+    IsWindowVisible, RegisterWindowMessageW, SetForegroundWindow, SetWindowLongPtrW, SetWindowPos,
+    ShowWindow, EVENT_SYSTEM_CAPTUREEND, EVENT_SYSTEM_FOREGROUND, GWL_EXSTYLE, GW_HWNDPREV,
+    HWND_NOTOPMOST, HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOREDRAW, SWP_NOSIZE,
+    SWP_SHOWWINDOW, SW_HIDE, SW_RESTORE, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS,
+    WM_CLIPBOARDUPDATE, WM_DISPLAYCHANGE, WM_DPICHANGED, WM_SETTINGCHANGE, WS_EX_APPWINDOW,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
 };
 use windows::Win32::System::Threading::{AttachThreadInput, GetCurrentThreadId};
 
@@ -81,10 +82,19 @@ pub fn install_capsule_window_hooks(hwnd_raw: isize, tx: UnboundedSender<NativeW
 
         let _ = AddClipboardFormatListener(hwnd);
         let _ = SetWindowSubclass(hwnd, Some(capsule_subclass_proc), 0xCA95, 0);
-        // Instant notification when user switches apps or clicks Shell_TrayWnd (0% idle polling)
+        // Instant notification when user switches apps, opens/closes Start Menu, or clicks Shell_TrayWnd
         let _ = SetWinEventHook(
             EVENT_SYSTEM_FOREGROUND,
             EVENT_SYSTEM_FOREGROUND,
+            None,
+            Some(foreground_winevent_proc),
+            0,
+            0,
+            WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS,
+        );
+        let _ = SetWinEventHook(
+            EVENT_SYSTEM_CAPTUREEND,
+            EVENT_SYSTEM_CAPTUREEND,
             None,
             Some(foreground_winevent_proc),
             0,
@@ -135,9 +145,43 @@ pub fn apply_capsule_bounds(hwnd_raw: isize, x: i32, y: i32, width: i32, height:
     }
 }
 
+/// Returns true if Shell_TrayWnd is currently stacked ABOVE our capsule in Z-order
+/// (which happens whenever the user opens/closes Windows 10 Start Menu or clicks the taskbar).
+unsafe fn is_taskbar_above_capsule(capsule_hwnd: HWND) -> bool {
+    let Ok(taskbar) = FindWindowW(w!("Shell_TrayWnd"), None) else {
+        return false;
+    };
+    if taskbar.0.is_null() {
+        return false;
+    }
+    // Walk windows ABOVE capsule_hwnd (GW_HWNDPREV moves toward the top of the Z-order)
+    let mut cur = GetWindow(capsule_hwnd, GW_HWNDPREV).unwrap_or_default();
+    let mut guard = 0usize;
+    while !cur.0.is_null() && guard < 128 {
+        if cur == taskbar {
+            return true;
+        }
+        cur = GetWindow(cur, GW_HWNDPREV).unwrap_or_default();
+        guard += 1;
+    }
+    false
+}
+
 pub fn ensure_capsule_topmost(hwnd_raw: isize) {
     let hwnd = HWND(hwnd_raw as *mut _);
     unsafe {
+        if is_taskbar_above_capsule(hwnd) {
+            // Force DWM to re-promote our capsule above Shell_TrayWnd when Start Menu / taskbar raised it
+            let _ = SetWindowPos(
+                hwnd,
+                HWND_NOTOPMOST,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOREDRAW,
+            );
+        }
         let _ = SetWindowPos(
             hwnd,
             HWND_TOPMOST,

@@ -87,14 +87,43 @@ function normalizeTheme(theme: string): "m3-dark" | "m3-light" {
   return theme === "m3-light" || theme === "waybar-light" ? "m3-light" : "m3-dark";
 }
 
+function mixHex(hexA: string, hexB: string, weightA: number): string {
+  const rA = parseInt(hexA.slice(1, 3), 16);
+  const gA = parseInt(hexA.slice(3, 5), 16);
+  const bA = parseInt(hexA.slice(5, 7), 16);
+  const rB = parseInt(hexB.slice(1, 3), 16);
+  const gB = parseInt(hexB.slice(3, 5), 16);
+  const bB = parseInt(hexB.slice(5, 7), 16);
+  const w = Math.max(0, Math.min(1, weightA));
+  const r = Math.round(rA * w + rB * (1 - w));
+  const g = Math.round(gA * w + gB * (1 - w));
+  const b = Math.round(bA * w + bB * (1 - w));
+  return `#${r.toString(16).padStart(2, "0")}${g.toString(16).padStart(2, "0")}${b.toString(16).padStart(2, "0")}`;
+}
+
 function applyLocalAppearance(theme: string, accent: string, animStyle?: string): void {
   const root = document.documentElement;
-  root.setAttribute("data-theme", normalizeTheme(theme));
+  const cleanTheme = normalizeTheme(theme);
+  const isLight = cleanTheme === "m3-light";
+  root.setAttribute("data-theme", cleanTheme);
   if (animStyle) {
     root.setAttribute("data-anim", animStyle);
   }
   if (/^#[0-9a-fA-F]{6}$/.test(accent)) {
+    const r = parseInt(accent.slice(1, 3), 16);
+    const g = parseInt(accent.slice(3, 5), 16);
+    const b = parseInt(accent.slice(5, 7), 16);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     root.style.setProperty("--md-sys-color-primary", accent);
+    root.style.setProperty("--md-sys-color-on-primary", lum > 0.56 ? "#09131f" : "#ffffff");
+    root.style.setProperty(
+      "--md-sys-color-secondary-container",
+      mixHex(accent, isLight ? "#ffffff" : "#1a1e26", 0.28)
+    );
+    root.style.setProperty(
+      "--md-sys-color-on-secondary-container",
+      mixHex(accent, isLight ? "#0c1420" : "#ffffff", isLight ? 0.42 : 0.72)
+    );
   }
   for (const sw of accentSwatches) {
     sw.setAttribute(

@@ -375,8 +375,14 @@ pub fn is_ignored_shell_overlay_class(cls: &str) -> bool {
             | "TaskSwitcherWnd"
             | "TaskSwitcherOverlayWnd"
             | "Windows.UI.Core.CoreWindow"
+            | "StartMenuSizingFrame"
+            | "SearchPane"
             | "NotifyIconOverflowWindow"
+            | "TopLevelWindowForOverflowXamlIsland"
             | "XamlExplorerHostIslandWindow"
+            | "Shell_InputSwitchTopLevelWindow"
+            | "LauncherTipWnd"
+            | "TaskListThumbnailWnd"
     )
 }
 

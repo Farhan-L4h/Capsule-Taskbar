@@ -802,6 +802,19 @@ pub fn run() {
                                 let hwnd_raw = sig_state.capsule_hwnd.load(Ordering::Relaxed);
                                 if hwnd_raw != 0 {
                                     ensure_capsule_topmost(hwnd_raw);
+                                    // Catch delayed Shell_TrayWnd Z-order raise during Start Menu open/close
+                                    let delayed_state = sig_state.clone();
+                                    tauri::async_runtime::spawn(async move {
+                                        for delay_ms in [120u64, 240u64] {
+                                            tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+                                            if delayed_state.capsule_visible.load(Ordering::Relaxed) {
+                                                let h = delayed_state.capsule_hwnd.load(Ordering::Relaxed);
+                                                if h != 0 {
+                                                    ensure_capsule_topmost(h);
+                                                }
+                                            }
+                                        }
+                                    });
                                 }
                             }
                             sig_state.reposition_notify.notify_one();
